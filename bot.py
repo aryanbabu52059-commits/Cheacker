@@ -7,7 +7,6 @@
 ║   Developed by @Aryan_babu99 (Aryan Babu)    ║
 ╚══════════════════════════════════════════════╝
 pip install aiogram==3.17.0 aiohttp>=3.10.0 uvloop orjson
-export BOT_TOKEN=your_token_here
 python bot.py
 """
 
@@ -45,7 +44,7 @@ log = logging.getLogger("AryanWatcher")
 # ══════════════════════════════════════════════
 #  CONFIG
 # ══════════════════════════════════════════════
-BOT_TOKEN = os.environ.get("BOT_TOKEN") or "9057840481:AAH2yVxdB3Y_5wOXURwErsxLAuRDSuVDyfU"        # hard-fail if missing — no hardcoded leak
+BOT_TOKEN = os.environ.get("BOT_TOKEN") or "9057840481:AAH2yVxdB3Y_5wOXURwErsxLAuRDSuVDyfU"
 OWNER_ID       = 7949539794
 ADMIN_ID       = 8897775081
 OWNER_USERNAME = "@Aryan_babu99"
@@ -57,7 +56,7 @@ FORCE_CH_ID    = -1003223668976
 FORCE_CH_LINK  = "https://t.me/CIPHER889988"
 DATA_FILE      = "bot_data.json"
 
-DEDUP_WINDOW     = 300          # 5 min — survives SSE reconnects
+DEDUP_WINDOW     = 300
 DEVICE_CACHE_TTL = 3600
 _BOT_USERNAME = None
 
@@ -78,7 +77,7 @@ E_DIAMOND     = "6235628846855492222"
 E_ROCKET      = "6235572922086331108"
 E_CLOCK       = "6111493206690499107"
 E_CROSS       = "6235717714023814969"
-E_BELL        = "5456525105731081734"   # ← FIX: was undefined (E_BELL NameError)
+E_BELL        = "5456525105731081734"
 E_BOLT  = "5456140674028019486"
 E_CALL  = "5453965363286925977"
 E_GLOBE = "4956560549287560231"
@@ -115,14 +114,13 @@ def replace_emojis_body(body_text):
     return escaped, has_emoji
 
 # ══════════════════════════════════════════════
-#  RATE-LIMITED SENDER (flood control fix)
+#  RATE-LIMITED SENDER
 # ══════════════════════════════════════════════
 _send_locks = {}
 _send_last  = {}
-MIN_SEND_INTERVAL = 1.2   # seconds between sends to the SAME chat
+MIN_SEND_INTERVAL = 1.2
 
 async def throttled_send(bot: Bot, chat_id: int, method: str, *args, **kwargs):
-    """Per-chat rate-limited send with TelegramRetryAfter auto-retry."""
     lock = _send_locks.setdefault(chat_id, asyncio.Lock())
     async with lock:
         last = _send_last.get(chat_id, 0)
@@ -134,8 +132,8 @@ async def throttled_send(bot: Bot, chat_id: int, method: str, *args, **kwargs):
                 result = await getattr(bot, method)(chat_id, *args, **kwargs)
                 _send_last[chat_id] = time.time()
                 return result
-            except TelegramRetryAfter as e:
-                wait = e.retry_after + 1
+            except TelegramRetryAfter as ex:
+                wait = ex.retry_after + 1
                 log.warning(f"[THROTTLE] flood wait {wait}s chat={chat_id}")
                 await asyncio.sleep(wait)
             except Exception as ex:
@@ -146,7 +144,7 @@ async def throttled_send(bot: Bot, chat_id: int, method: str, *args, **kwargs):
         return None
 
 # ══════════════════════════════════════════════
-#  BANK SENDERS (only banks + banking apps)
+#  BANK SENDERS
 # ══════════════════════════════════════════════
 BANK_SENDERS = {
     "SBIBNK","SBIPSG","SBIINB","SBINNN","SBINOT","SBIOTP","SBICRD","SBIOLA","MYSBIC",
@@ -422,7 +420,6 @@ def is_admin(uid, d):
     return uid in d.get("admins", [])
 
 def prune_caches(d):
-    """Evict stale device_cache and trim unbounded lists."""
     now = time.time()
     cache = d.get("device_cache", {})
     if cache:
@@ -437,7 +434,7 @@ def prune_caches(d):
         for k, _ in items[:len(wh)-1000]: wh.pop(k, None)
 
 # ══════════════════════════════════════════════
-#  SESSION  (FIX: connection limit instead of 0)
+#  SESSION
 # ══════════════════════════════════════════════
 _session = None
 _error_rate = {}
@@ -643,7 +640,6 @@ async def process_message_event(bot, uid, fb_url, path, data):
         safe_phone = html.escape(dev_info.get("phone", "—"))
         online_icon = "🟢 Online" if dev_info.get("online") else "🔴 Offline"
 
-        # REJECTED (debug mode only)
         if not is_bank:
             for uid_str, uu in d["users"].items():
                 try: tuid = int(uid_str)
@@ -670,7 +666,6 @@ async def process_message_event(bot, uid, fb_url, path, data):
                 uu["stats"]["rejected"] = uu["stats"].get("rejected", 0) + 1
             continue
 
-        # ACCEPTED
         body_escaped, has_emoji = replace_emojis_body(body)
         body_render = f"<blockquote>{body_escaped}</blockquote>" if has_emoji else f"<code>{body_escaped}</code>"
 
@@ -703,7 +698,6 @@ async def process_message_event(bot, uid, fb_url, path, data):
                 InlineKeyboardButton(text="📩 Show new messages", url=watch_url)
             ]])
 
-        # FANOUT: user channels + supervisor channels
         target_channels = {}
         for uid_str, uu in d["users"].items():
             if fb_url in uu.get("firebases", []):
@@ -722,7 +716,6 @@ async def process_message_event(bot, uid, fb_url, path, data):
             await throttled_send(bot, ch_id, "send_message", text,
                                  parse_mode="HTML", reply_markup=kb)
 
-        # Watching users DM
         for uid_str, uu in d["users"].items():
             for wh, wd in uu.get("watching", {}).items():
                 if wd.get("fb_url") == fb_url and wd.get("dev_id") == dev_id:
@@ -753,7 +746,7 @@ def stop_stream(uid, fb_url):
     if t and not t.done(): t.cancel()
 
 # ══════════════════════════════════════════════
-#  STATES  (S.rmfb_input removed — was unreachable)
+#  STATES
 # ══════════════════════════════════════════════
 class S(StatesGroup):
     fb_input = State()
@@ -877,8 +870,8 @@ async def do_broadcast(bot, uid, msg, target):
     for tid in targets:
         try:
             await msg.copy_to(tid); sent += 1
-        except TelegramRetryAfter as e:
-            await asyncio.sleep(e.retry_after + 1)
+        except TelegramRetryAfter as ex:
+            await asyncio.sleep(ex.retry_after + 1)
             try: await msg.copy_to(tid); sent += 1
             except Exception: fail += 1
         except Exception: fail += 1
@@ -1125,7 +1118,6 @@ async def cmd_start(msg: Message, state: FSMContext, bot: Bot):
                          f"👉 {FORCE_CH_LINK}\n\nThen /start again.", parse_mode="HTML"); return
     u = usr(uid, d); u["username"] = msg.from_user.username or ""
 
-    # reset today counter if day rolled over
     today = datetime.now().strftime("%Y-%m-%d")
     if u["stats"].get("date") != today:
         u["stats"]["date"] = today
@@ -1261,7 +1253,6 @@ async def txt(msg: Message, state: FSMContext, bot: Bot):
     if not is_admin(uid, d) and not await check_joined(bot, uid):
         await msg.answer(f"🔒 Join channel first: {FORCE_CH_LINK}"); return
 
-    # ─── FORWARD FROM CHANNEL (for Add Channel) ───
     fwd = getattr(msg, "forward_origin", None)
     if fwd and isinstance(fwd, MessageOriginChannel):
         cid = fwd.chat.id
@@ -1308,12 +1299,10 @@ async def txt(msg: Message, state: FSMContext, bot: Bot):
                 parse_mode="HTML")
             return
 
-    # FSM escape
     if st in (S.fb_input, S.ch_input):
         if text != "❌ Cancel" and (text in KNOWN_BUTTONS or text.startswith("/")):
             await state.clear(); st = None
 
-    # /rmfb
     if text.startswith("/rmfb"):
         parts = text.split(maxsplit=1)
         if len(parts) < 2:
@@ -1335,7 +1324,6 @@ async def txt(msg: Message, state: FSMContext, bot: Bot):
             else: await msg.answer("❌ URL not in your list.")
         return
 
-    # FSM: firebase input
     if st == S.fb_input:
         if text == "❌ Cancel":
             await state.clear(); await msg.answer("Cancelled.", reply_markup=kb_main(uid, d)); return
@@ -1379,7 +1367,6 @@ async def txt(msg: Message, state: FSMContext, bot: Bot):
         d["fb_log_seen"] = seen_log[-500:]
         save(d)
 
-        # FIX: BATCHED FB_LOG send (was one send per firebase → instant flood)
         if new_log_urls:
             try:
                 lines = [f"• {u_}" for u_ in new_log_urls[:20]]
@@ -1419,7 +1406,6 @@ async def txt(msg: Message, state: FSMContext, bot: Bot):
             await msg.answer(f"❌ No valid Firebase added.\nSkipped: {len(invalid)}", reply_markup=kb_main(uid, d))
         return
 
-    # FSM: channel input
     if st == S.ch_input:
         if text == "❌ Cancel":
             await state.clear(); await msg.answer("Cancelled.", reply_markup=kb_main(uid, d)); return
@@ -1470,7 +1456,6 @@ async def txt(msg: Message, state: FSMContext, bot: Bot):
             parse_mode="HTML", reply_markup=kb_main(uid, d))
         return
 
-    # FSM: broadcast target
     if st == S.bcast_target:
         if not is_admin(uid, d):
             await state.clear(); await msg.answer("🚫 Admin only.", reply_markup=kb_main(uid, d)); return
@@ -1490,8 +1475,6 @@ async def txt(msg: Message, state: FSMContext, bot: Bot):
             await state.clear(); st = None
         else:
             await msg.answer("❌ Invalid target. Select from buttons or ❌ Cancel.", reply_markup=kb_bcast_target()); return
-
-    # ════ BUTTONS ════
 
     if text == "🔥 Add Firebase":
         await msg.answer(f"{e(E_FIRE, '🔥')} <b>ADD FIREBASE</b>\n"
