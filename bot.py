@@ -42,7 +42,7 @@ log = logging.getLogger("AryanWatcher")
 # ══════════════════════════════════════════════
 #  CONFIG
 # ══════════════════════════════════════════════
-BOT_TOKEN      = os.getenv("BOT_TOKEN", "8511439874:AAHQj3JmwT4IltCkkHI5W-bahScT0aiBasQ")
+BOT_TOKEN      = os.getenv("BOT_TOKEN", "9057840481:AAH2yVxdB3Y_5wOXURwErsxLAuRDSuVDyfU")
 OWNER_ID       = 7949539794
 ADMIN_ID       = 8897775081
 OWNER_USERNAME = "@Aryan_babu99"
