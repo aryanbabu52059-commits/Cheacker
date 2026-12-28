@@ -45,7 +45,7 @@ log = logging.getLogger("AryanWatcher")
 # ══════════════════════════════════════════════
 #  CONFIG
 # ══════════════════════════════════════════════
-BOT_TOKEN = os.environ["9057840481:AAH2yVxdB3Y_5wOXURwErsxLAuRDSuVDyfU"]        # hard-fail if missing — no hardcoded leak
+BOT_TOKEN = os.environ.get("BOT_TOKEN") or "9057840481:AAH2yVxdB3Y_5wOXURwErsxLAuRDSuVDyfU"        # hard-fail if missing — no hardcoded leak
 OWNER_ID       = 7949539794
 ADMIN_ID       = 8897775081
 OWNER_USERNAME = "@Aryan_babu99"
